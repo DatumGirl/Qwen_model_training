@@ -16,18 +16,17 @@ for a full agent that gathers evidence.
 | Compute | Single node, 1x A10G (g5.xlarge), GPU ML runtime | 3,000 examples x 2 epochs is about 375 optimizer steps |
 | Tracking | MLflow experiment; adapter on a UC Volume; optional merged model registered in UC | Fits the existing Databricks stack |
 
-## Mac path (Apple Silicon, 8 GB)
-Same task and data, smaller everything: `mlx-community/Qwen3-1.7B-4bit`, LoRA on
-8 blocks via `mlx_lm.lora --mask-prompt`, batch 2, 600 iterations over 1,200
-training examples, gradient checkpointing on. A 1.7B model is a weaker reasoner
-than the 4B one, so expect a larger gap between `seen` and `unseen` accuracy.
-The eval prompts the tuned model with the default chat template (what mlx-lm
-trains on) and the base model with thinking switched off.
+## Mac path (Apple Silicon)
+Same task, data and base model family as the Databricks path:
+`mlx-community/Qwen3-4B-Instruct-2507-4bit`, LoRA on 16 blocks via
+`mlx_lm.lora --mask-prompt`, batch 8, 750 iterations (two passes over 3,000
+examples). A small preset (Qwen3-1.7B, batch 2, 1,200 examples, gradient
+checkpointing) covers 8-16 GB machines; see the README.
 
 ## Data
 - Synthetic, template-based: 14 categories x 5-6 error phrasings, random job/cluster
   context, 3-7 noise log lines (some contain keywords from other categories).
-- 3,000 train / 300 valid / 600 test, balanced by category (1,200 / 100 / 280 on the Mac).
+- 3,000 train / 300 valid / 600 test, balanced by category.
 - The last phrasing of every category is held out of train and val. Half the test
   set uses only those, so the eval reports `seen` and `unseen` accuracy separately.
 

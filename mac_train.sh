@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
-# LoRA fine-tune of Qwen on an Apple Silicon Mac with MLX. Defaults are sized for 8 GB RAM.
+# LoRA fine-tune of Qwen on an Apple Silicon Mac with MLX. Defaults suit 32 GB RAM or more.
+# 8-16 GB: MODEL=mlx-community/Qwen3-1.7B-4bit BATCH=2 LAYERS=8 ITERS=600 N_TRAIN=1200 EXTRA=--grad-checkpoint ./mac_train.sh
 # Usage:  ./mac_train.sh            (override any setting with env vars, e.g. ITERS=300 ./mac_train.sh)
 set -euo pipefail
 cd "$(dirname "$0")"
 
-MODEL="${MODEL:-mlx-community/Qwen3-1.7B-4bit}"   # out of memory? try mlx-community/Qwen3-0.6B-4bit
+MODEL="${MODEL:-mlx-community/Qwen3-4B-Instruct-2507-4bit}"
 DATA="${DATA:-data}"
 ADAPTER="${ADAPTER:-adapters}"
-ITERS="${ITERS:-600}"            # 600 iters x batch 2 = one pass over 1,200 examples
-BATCH="${BATCH:-2}"              # out of memory? set BATCH=1 and ITERS=1200
-LAYERS="${LAYERS:-8}"            # number of transformer blocks that get LoRA adapters
+ITERS="${ITERS:-750}"            # 750 iters x batch 8 = two passes over 3,000 examples
+BATCH="${BATCH:-8}"
+LAYERS="${LAYERS:-16}"           # number of transformer blocks that get LoRA adapters
 MAX_SEQ="${MAX_SEQ:-1024}"
+N_TRAIN="${N_TRAIN:-3000}"
+EXTRA="${EXTRA:-}"               # e.g. EXTRA=--grad-checkpoint on low-memory machines
 
 if [ ! -f "$DATA/train.jsonl" ]; then
-  python rca_common.py --out "$DATA" --train 1200 --val 100 --test 280
+  python rca_common.py --out "$DATA" --train "$N_TRAIN" --val 300 --test 600
 fi
 
 mlx_lm.lora \
@@ -30,8 +33,7 @@ mlx_lm.lora \
   --steps-per-eval 100 \
   --val-batches 20 \
   --save-every 200 \
-  --grad-checkpoint \
   --adapter-path "$ADAPTER" \
-  --seed 7
+  --seed 7 $EXTRA
 
 echo "Adapter saved to $ADAPTER/. Next: python mac_evaluate.py"

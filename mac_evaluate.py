@@ -1,6 +1,6 @@
 """Evaluate base vs LoRA-tuned Qwen on the Mac with MLX.
 
-    python mac_evaluate.py                 # 140 test rows, both models
+    python mac_evaluate.py                 # 300 test rows, both models
     python mac_evaluate.py --limit 40      # quicker
     python mac_evaluate.py --skip-base     # tuned model only
 
@@ -31,11 +31,11 @@ def predict(model, tokenizer, rows, thinking, max_tokens):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="mlx-community/Qwen3-1.7B-4bit")
+    ap.add_argument("--model", default="mlx-community/Qwen3-4B-Instruct-2507-4bit")
     ap.add_argument("--adapter", default="adapters")
     ap.add_argument("--data", default="data")
     ap.add_argument("--test-file", default="test.jsonl", help="point at a real gold set when you have one")
-    ap.add_argument("--limit", type=int, default=140)
+    ap.add_argument("--limit", type=int, default=300)
     ap.add_argument("--max-tokens", type=int, default=300)
     ap.add_argument("--skip-base", action="store_true")
     a = ap.parse_args()
@@ -49,7 +49,8 @@ def main():
     if not a.skip_base:
         print("base model (zero-shot)")
         model, tok = load(a.model)
-        # Qwen3 "thinks" by default; switch it off so the base model answers directly.
+        # Thinking-capable Qwen3 variants reason by default; switch that off so the base
+        # model answers directly. Instruct-2507 models ignore the flag.
         base_out = predict(model, tok, rows, thinking=False, max_tokens=a.max_tokens)
         results["base"], f1["base"] = rc.score(rows, base_out)
         del model
