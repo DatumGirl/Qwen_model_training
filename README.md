@@ -247,7 +247,7 @@ Training is one command, `mlx_lm.lora`, called from `mac_train.sh`:
 | `--iters` | 200 | Iterations (200 × 8 = 1,600 examples seen) |
 | `--learning-rate` | 1e-4 | Size of each update |
 | `--mask-prompt` | on | Compute loss only on the answer, not on the log |
-| `--max-seq-length` | 1,024 | Longer examples are cut off |
+| `--max-seq-length` | 1,536 | Longer examples are cut off; the longest here is about 1,150 tokens |
 
 Each iteration:
 
@@ -281,9 +281,12 @@ How to read it:
 - **Low loss is expected here** because the answers follow templates. It does
   not prove the model picks the right root cause. Section 6 measures that.
 
-One thing went wrong and is worth knowing about: a few examples were longer
-than 1,024 tokens and were cut off at the end, which is where the answer is.
-The default is now 1,536.
+A lesson from an earlier attempt: with the limit at 1,024 tokens, a few
+examples were cut off at the end, which is where the answer is. The limit was
+raised to 1,536 before this run. Always check that your longest example fits.
+
+The raw output of this run is in [`logs/train.log`](logs/train.log) and
+[`logs/eval.log`](logs/eval.log) (colour codes and progress-bar redraws removed).
 
 ---
 
@@ -358,7 +361,20 @@ These are scores on synthetic data. See [Limits](#10-limits).
 
 ## 7. Run it yourself
 
-**Apple Silicon Mac** (developed on an M3 Max with 128 GB):
+**Use the trained adapter without training.** The adapter from the run above
+is in this repo (`adapters/`, 29 MB). On an Apple Silicon Mac:
+
+    git clone https://github.com/DatumGirl/Qwen_model_training.git
+    cd Qwen_model_training
+    python3 -m venv .venv && source .venv/bin/activate
+    pip install -r requirements-mac.txt
+    python rca_common.py --out data
+    python mac_evaluate.py --limit 20
+
+The base model (a few GB) downloads on first use; the adapter is loaded on top.
+
+**Train it yourself on an Apple Silicon Mac** (developed on an M3 Max with 128 GB).
+This overwrites `adapters/`:
 
     git clone https://github.com/DatumGirl/Qwen_model_training.git
     cd Qwen_model_training
@@ -454,6 +470,8 @@ Change one thing, re-run, and compare `results.json`.
 | `mac_evaluate.py` | Base versus fine-tuned comparison |
 | `01_train_qlora.py`, `02_evaluate.py` | The same pipeline for an NVIDIA GPU on Databricks |
 | `docs/make_charts.py` | Regenerates the charts in this README |
+| `adapters/` | Trained LoRA weights and their config from the logged run |
+| `results.json`, `logs/` | Scores and raw output of the logged run |
 | `PLAN.md` | Design decisions |
 
 ## License

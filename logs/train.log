@@ -1,0 +1,32 @@
+Loading pretrained model
+
+Fetching 11 files:   0%|          | 0/11 [00:00<?, ?it/s]
+Fetching 11 files: 100%|██████████| 11/11 [00:00<00:00, 1608.86it/s]
+Loading datasets
+Training
+╭─ mlx_lm.lora ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│    model           mlx-community/Qwen3-4B-Instruct-2507-4bit                                                         │
+│    type            lora · 16 layers · rank 8                                                                         │
+│    dataset         data                                                                                              │
+│    optimizer       adam · lr 1.0e-04                                                                                 │
+│    batch · iters   8 · 200                                                                                           │
+│    max seq         1,536                                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+Trainable parameters: 0.182% (7.340M/4022.468M)
+  iter   train_loss     tok/s     tokens
+     1    val 3.108    169.86s
+    20    0.694 ▼       71     19.4k
+    40    0.054 ▼       73     38.8k
+    60    0.031 ▼       73     57.6k
+    80    0.022 ▼       71     77.5k
+   100    val 0.023    168.43s
+   100    0.020 ▼       71     96.9k
+   120    0.021 ▲       56    116.3k
+   140    0.019 ▼       53    135.2k
+   160    0.015 ▼       58    155.0k
+   180    0.018 ▲       54    174.7k
+   200    val 0.014    188.27s
+   200    0.017 ▼       52    193.6k
+  save  0000200_adapters.safetensors
+train ██████████████████████████████ 100% ·   200/200
+Adapter saved to adapters/. Next: python mac_evaluate.py

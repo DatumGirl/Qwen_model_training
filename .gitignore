@@ -1,10 +1,10 @@
 __pycache__/
 *.pyc
 data/
-adapters/
+adapters/0*_adapters.safetensors
 .venv/
 .DS_Store
-train.log
-eval.log
+/train.log
+/eval.log
 run.status
 run.meta

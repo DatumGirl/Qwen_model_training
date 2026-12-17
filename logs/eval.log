@@ -1,0 +1,62 @@
+base model (zero-shot)
+
+Fetching 11 files:   0%|          | 0/11 [00:00<?, ?it/s]
+Fetching 11 files: 100%|██████████| 11/11 [00:00<00:00, 3281.69it/s]
+  20/300
+  40/300
+  60/300
+  80/300
+  100/300
+  120/300
+  140/300
+  160/300
+  180/300
+  200/300
+  220/300
+  240/300
+  260/300
+  280/300
+  300/300
+fine-tuned model
+
+Fetching 11 files:   0%|          | 0/11 [00:00<?, ?it/s]
+Fetching 11 files: 100%|██████████| 11/11 [00:00<00:00, 1352.68it/s]
+  20/300
+  40/300
+  60/300
+  80/300
+  100/300
+  120/300
+  140/300
+  160/300
+  180/300
+  200/300
+  220/300
+  240/300
+  260/300
+  280/300
+  300/300
+
+metric                                 base    tuned
+json_valid_rate                       0.917    1.000
+category_accuracy                     0.663    0.947
+category_macro_f1                     0.666    0.942
+retryable_accuracy                    0.663    0.990
+evidence_grounded_rate                0.813    0.990
+category_accuracy_cascade             0.548    0.968
+category_accuracy_plain               0.766    0.972
+category_accuracy_red_herring         0.588    0.897
+category_accuracy_seen                0.669    0.981
+category_accuracy_unseen              0.657    0.909
+
+first failures of the tuned model:
+  gold=DATA_QUALITY pred=SCHEMA_MISMATCH slice=unseen | raw: '<think>\n\n</think>\n\n{"category": "SCHEMA_MISMATCH", "root_cause": "The incoming data\'s schema no longer matches prod.ops.'
+  gold=DATA_QUALITY pred=SCHEMA_MISMATCH slice=unseen | raw: '<think>\n\n</think>\n\n{"category": "SCHEMA_MISMATCH", "root_cause": "The incoming data\'s schema no longer matches sec_ops.o'
+  gold=CODE_BUG pred=PERMISSION_DENIED slice=seen | raw: '<think>\n\n</think>\n\n{"category": "PERMISSION_DENIED", "root_cause": "The job\'s run-as identity lacks a required privilege'
+  gold=MISSING_OBJECT pred=EXTERNAL_DEPENDENCY slice=unseen | raw: '<think>\n\n</think>\n\n{"category": "EXTERNAL_DEPENDENCY", "root_cause": "An external system the task depends on (erp-db.int'
+  gold=SPOT_PREEMPTION pred=TIMEOUT slice=unseen | raw: '<think>\n\n</think>\n\n{"category": "TIMEOUT", "root_cause": "Task ingest_raw ran longer than its configured limit, which po'
+  gold=SPOT_PREEMPTION pred=CLUSTER_START_FAILURE slice=unseen | raw: '<think>\n\n</think>\n\n{"category": "CLUSTER_START_FAILURE", "root_cause": "The job cluster never came up: the cloud provide'
+  gold=DRIVER_OOM pred=EXECUTOR_OOM slice=seen | raw: '<think>\n\n</think>\n\n{"category": "EXECUTOR_OOM", "root_cause": "Executors ran out of memory in stage 88, typically from a'
+  gold=DRIVER_OOM pred=LIBRARY_ERROR slice=unseen | raw: '<think>\n\n</think>\n\n{"category": "LIBRARY_ERROR", "root_cause": "A required library is missing, failed to install, or is '
+
+wrote results.json
