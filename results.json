@@ -1,0 +1,66 @@
+{
+  "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+  "n": 300,
+  "base": {
+    "n": 300,
+    "json_valid_rate": 0.9166666666666666,
+    "category_accuracy": 0.6633333333333333,
+    "category_macro_f1": 0.6664641382244465,
+    "retryable_accuracy": 0.6633333333333333,
+    "evidence_grounded_rate": 0.8133333333333334,
+    "category_accuracy_cascade": 0.5483870967741935,
+    "category_accuracy_plain": 0.7659574468085106,
+    "category_accuracy_red_herring": 0.5876288659793815,
+    "category_accuracy_seen": 0.6687898089171974,
+    "category_accuracy_unseen": 0.6573426573426573
+  },
+  "tuned": {
+    "n": 300,
+    "json_valid_rate": 1.0,
+    "category_accuracy": 0.9466666666666667,
+    "category_macro_f1": 0.9417782034578833,
+    "retryable_accuracy": 0.99,
+    "evidence_grounded_rate": 0.99,
+    "category_accuracy_cascade": 0.967741935483871,
+    "category_accuracy_plain": 0.9716312056737588,
+    "category_accuracy_red_herring": 0.8969072164948454,
+    "category_accuracy_seen": 0.9808917197452229,
+    "category_accuracy_unseen": 0.9090909090909091
+  },
+  "per_category_f1": {
+    "base": {
+      "DRIVER_OOM": 0.48888888888888893,
+      "EXECUTOR_OOM": 0.7096774193548387,
+      "SCHEMA_MISMATCH": 0.7999999999999999,
+      "MISSING_OBJECT": 0.7222222222222222,
+      "PERMISSION_DENIED": 0.8717948717948718,
+      "LIBRARY_ERROR": 0.5416666666666666,
+      "CLUSTER_START_FAILURE": 0.2222222222222222,
+      "SPOT_PREEMPTION": 0.6250000000000001,
+      "TIMEOUT": 0.7441860465116279,
+      "CONCURRENT_WRITE_CONFLICT": 0.9803921568627451,
+      "DATA_QUALITY": 0.4827586206896552,
+      "CODE_BUG": 0.7555555555555556,
+      "EXTERNAL_DEPENDENCY": 0.5454545454545455,
+      "CREDENTIAL_EXPIRED": 0.8571428571428571,
+      "UNKNOWN": 0.65
+    },
+    "tuned": {
+      "DRIVER_OOM": 0.9473684210526316,
+      "EXECUTOR_OOM": 0.9473684210526316,
+      "SCHEMA_MISMATCH": 0.8620689655172413,
+      "MISSING_OBJECT": 0.9375,
+      "PERMISSION_DENIED": 0.9767441860465117,
+      "LIBRARY_ERROR": 0.972972972972973,
+      "CLUSTER_START_FAILURE": 0.9696969696969697,
+      "SPOT_PREEMPTION": 0.923076923076923,
+      "TIMEOUT": 0.9767441860465117,
+      "CONCURRENT_WRITE_CONFLICT": 1.0,
+      "DATA_QUALITY": 0.6666666666666666,
+      "CODE_BUG": 0.9787234042553191,
+      "EXTERNAL_DEPENDENCY": 0.967741935483871,
+      "CREDENTIAL_EXPIRED": 1.0,
+      "UNKNOWN": 1.0
+    }
+  }
+}

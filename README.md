@@ -306,8 +306,53 @@ seen versus unseen phrasings.
 
 ### Results
 
-The evaluation for this run is still in progress. The base-versus-fine-tuned
-numbers and chart will be added here from `results.json` when it finishes.
+Qwen3-4B-Instruct-2507 (4-bit), LoRA rank 8 on 16 layers, 200 iterations,
+scored on 300 test rows. Numbers are from `results.json`.
+
+![Before and after fine-tuning](docs/img/results.png)
+
+| Metric | Base model | Fine-tuned |
+|---|---|---|
+| Valid JSON | 91.7% | 100% |
+| Category accuracy | 66.3% | **94.7%** |
+| Macro-F1 | 0.67 | 0.94 |
+| Retryable flag correct | 66.3% | 99.0% |
+| Evidence found in the log | 81.3% | 99.0% |
+
+Category accuracy by slice:
+
+| Slice | Rows | Base | Fine-tuned |
+|---|---|---|---|
+| Plain | 141 | 76.6% | 97.2% |
+| Red herring | 97 | 58.8% | 89.7% |
+| Cascade | 62 | 54.8% | 96.8% |
+| Seen phrasing | 157 | 66.9% | 98.1% |
+| Unseen phrasing | 143 | 65.7% | 90.9% |
+
+What this shows:
+
+- **Fine-tuning helped a lot,** on about an hour of laptop training and a
+  29 MB adapter: 66% to 95% overall.
+- **The base model was not useless.** With only the instructions in the
+  prompt it got two thirds right, well above the keyword rules (42-44%).
+- **Cascades were learned almost completely** (55% to 97%).
+- **Red herrings remain the hardest case** (90%): the model still sometimes
+  blames an error that had already recovered.
+- **There is a real gap between seen and unseen phrasings** (98% vs 91%).
+  Some of what the model learned is tied to exact wording.
+- **`DATA_QUALITY` is the weakest label** (F1 0.67). Its held-out phrasing is a
+  "cannot cast value" error, which the model files under `SCHEMA_MISMATCH`.
+  That is partly a labelling ambiguity in the data, not only a model error.
+
+Sixteen of the 300 answers were wrong. All 16 were valid JSON with a
+confident-sounding explanation, which is the practical risk of a model like
+this: wrong answers look exactly like right ones.
+
+A side effect to know about: the fine-tuned model starts each answer with an
+empty `<think></think>` block, because the chat template used during training
+includes one. The parser strips it.
+
+These are scores on synthetic data. See [Limits](#10-limits).
 
 ---
 
