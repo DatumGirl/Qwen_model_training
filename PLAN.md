@@ -16,10 +16,18 @@ for a full agent that gathers evidence.
 | Compute | Single node, 1x A10G (g5.xlarge), GPU ML runtime | 3,000 examples x 2 epochs is about 375 optimizer steps |
 | Tracking | MLflow experiment; adapter on a UC Volume; optional merged model registered in UC | Fits the existing Databricks stack |
 
+## Mac path (Apple Silicon, 8 GB)
+Same task and data, smaller everything: `mlx-community/Qwen3-1.7B-4bit`, LoRA on
+8 blocks via `mlx_lm.lora --mask-prompt`, batch 2, 600 iterations over 1,200
+training examples, gradient checkpointing on. A 1.7B model is a weaker reasoner
+than the 4B one, so expect a larger gap between `seen` and `unseen` accuracy.
+The eval prompts the tuned model with the default chat template (what mlx-lm
+trains on) and the base model with thinking switched off.
+
 ## Data
 - Synthetic, template-based: 14 categories x 5-6 error phrasings, random job/cluster
   context, 3-7 noise log lines (some contain keywords from other categories).
-- 3,000 train / 300 val / 600 test, balanced by category.
+- 3,000 train / 300 valid / 600 test, balanced by category (1,200 / 100 / 280 on the Mac).
 - The last phrasing of every category is held out of train and val. Half the test
   set uses only those, so the eval reports `seen` and `unseen` accuracy separately.
 
@@ -39,10 +47,10 @@ evidence-grounded rate (quoted evidence must appear verbatim in the log).
 4. `root_cause` and `remediation` are near-canonical per category, so the model
    learns a lookup more than a diagnosis. Richer targets need real RCAs or
    LLM-written ones reviewed by a human.
-5. Training has not been run by me: the code was syntax-checked, and the
-   generator and scorer were tested, but no GPU was available.
+5. Neither training path has been run end to end yet: the code was
+   syntax-checked, and the generator and scorer were tested.
 
-## Run order
+## Run order (Databricks; for the Mac see README)
 1. Put `rca_common.py`, `01_train_qlora.py`, `02_evaluate.py` in one workspace folder.
 2. Create the UC Volume used in the widgets (default `/Volumes/main/rca/qwen_rca`).
 3. Run `01_train_qlora` (generates data on first run, trains, saves the adapter).

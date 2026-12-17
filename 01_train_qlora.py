@@ -41,7 +41,7 @@ import rca_common as rc
 if not os.path.exists(f"{DATA_DIR}/train.jsonl"):
     rc.write_jsonl(rc.generate(n_train=3000, n_val=300, n_test=600, seed=7), DATA_DIR)
 train_rows = rc.read_jsonl(f"{DATA_DIR}/train.jsonl")
-val_rows = rc.read_jsonl(f"{DATA_DIR}/val.jsonl")
+val_rows = rc.read_jsonl(f"{DATA_DIR}/valid.jsonl")
 print(len(train_rows), "train /", len(val_rows), "val")
 print(train_rows[0]["messages"][1]["content"][-500:])
 

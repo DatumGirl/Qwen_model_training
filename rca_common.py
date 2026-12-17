@@ -5,6 +5,8 @@ prediction parsing and scoring. Imported by the two Databricks notebooks,
 and runnable on its own:
 
     python rca_common.py --out ./data --train 3000 --val 300 --test 600
+
+Writes train.jsonl, valid.jsonl and test.jsonl (the names mlx-lm expects).
 """
 import argparse
 import json
@@ -196,14 +198,14 @@ TAXONOMY = {
 }
 CATEGORIES = list(TAXONOMY)
 
-_TABLES = ["claims_daily", "rx_fills", "member_dim", "store_sales", "auth_events", "alerts_enriched", "provider_ref", "orders_stg"]
-_COLS = ["member_id", "claim_amount", "fill_date", "store_id", "event_ts", "ndc_code", "status_cd", "updated_at"]
+_TABLES = ["orders_daily", "payments", "customer_dim", "store_sales", "auth_events", "alerts_enriched", "vendor_ref", "orders_stg"]
+_COLS = ["customer_id", "order_amount", "order_date", "store_id", "event_ts", "sku_code", "status_cd", "updated_at"]
 _LIBS = ["pyarrow", "great_expectations", "snowflake", "pydantic", "openpyxl", "confluent_kafka"]
 _HOSTS = ["erp-db.internal.example.com", "api.vendor-feed.example.com", "kafka-03.internal.example.com", "pricing-svc.internal.example.com"]
 _USERS = ["svc-etl-prod", "svc-analytics", "sp-ingest-01", "jdoe@example.com"]
 _NODES = ["i3.xlarge", "r5d.2xlarge", "m5d.4xlarge", "g5.xlarge"]
 _TASKS = ["ingest_raw", "transform_silver", "build_gold", "dq_checks", "export_feed", "merge_upsert", "score_model"]
-_JOBS = ["claims_nightly", "rx_hourly_sync", "member_360_refresh", "sales_rollup", "threat_feed_ingest", "finance_close"]
+_JOBS = ["orders_nightly", "inventory_hourly_sync", "customer_360_refresh", "sales_rollup", "threat_feed_ingest", "finance_close"]
 
 # Benign noise. Some lines deliberately contain keywords from other categories.
 _DISTRACTORS = [
@@ -234,7 +236,7 @@ _FRAMES = [
 
 def _ctx(rng):
     catalog = rng.choice(["main", "prod", "analytics", "sec_ops"])
-    schema = rng.choice(["bronze", "silver", "gold", "claims", "rx", "finance"])
+    schema = rng.choice(["bronze", "silver", "gold", "sales", "ops", "finance"])
     tbl = rng.choice(_TABLES)
     cols = rng.sample(_COLS, 3)
     return dict(
@@ -243,15 +245,15 @@ def _ctx(rng):
         path=f"s3://dl-{catalog}-{rng.randint(1, 9)}/{schema}/{tbl}/dt=2026-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}/part-{rng.randint(0, 999):05d}.parquet",
         loc=f"s3://dl-{catalog}-ext/{schema}", user=rng.choice(_USERS), lib=rng.choice(_LIBS),
         ver=f"{rng.randint(0, 5)}.{rng.randint(0, 20)}.{rng.randint(0, 9)}", sym=rng.choice(["Client", "validate", "connect", "Schema"]),
-        org=rng.choice(["acme", "vendorx", "datatools"]), host=rng.choice(_HOSTS), ep=rng.choice(["prices", "members/export", "feeds/latest"]),
+        org=rng.choice(["acme", "vendorx", "datatools"]), host=rng.choice(_HOSTS), ep=rng.choice(["prices", "customers/export", "feeds/latest"]),
         scope=rng.choice(["etl-prod", "vendor-keys", "jdbc"]), key=rng.choice(["api-token", "db-password", "client-secret"]),
         app=f"app-{rng.randint(100, 999)}", cid=f"{rng.randint(1000, 9999)}-{rng.randint(100000, 999999)}-{rng.choice('abcdefgh')}{rng.randint(10, 99)}xyz",
         iid=f"i-0{rng.getrandbits(48):012x}", node=rng.choice(_NODES), ex=rng.randint(1, 40), t=rng.randint(0, 400),
         s=rng.randint(1, 90), tid=rng.randint(100, 99999), ln=rng.randint(40, 2900), n=rng.randint(12, 5000),
         m=rng.randint(2, 60), gb=rng.randint(5, 40), secs=rng.choice([1800, 3600, 7200, 14400]), mins=rng.choice([30, 60, 120, 240]),
         a=rng.randint(0, 255), b=rng.randint(0, 255), c=rng.randint(2, 254), task=rng.choice(_TASKS),
-        udf=rng.choice(["score_rows", "normalize_ndc", "parse_payload"]), var=rng.choice(["df_stage", "run_date", "cfg", "batch_id"]),
-        tok=rng.choice(["FROM", ")", "SELECT", ","]), cname=rng.choice(["valid_member", "non_null_key", "positive_amount"]),
+        udf=rng.choice(["score_rows", "normalize_sku", "parse_payload"]), var=rng.choice(["df_stage", "run_date", "cfg", "batch_id"]),
+        tok=rng.choice(["FROM", ")", "SELECT", ","]), cname=rng.choice(["valid_customer", "non_null_key", "positive_amount"]),
     )
 
 
@@ -325,7 +327,7 @@ def generate(n_train=3000, n_val=300, n_test=600, seed=7):
     unseen = lambda cat: len(TAXONOMY[cat]["variants"]) - 1
     return {
         "train": build(n_train, seen, "seen"),
-        "val": build(n_val, seen, "seen"),
+        "valid": build(n_val, seen, "seen"),
         "test": build(n_test // 2, seen, "seen") + build(n_test - n_test // 2, unseen, "unseen"),
     }
 
