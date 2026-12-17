@@ -4,3 +4,7 @@ data/
 adapters/
 .venv/
 .DS_Store
+train.log
+eval.log
+run.status
+run.meta

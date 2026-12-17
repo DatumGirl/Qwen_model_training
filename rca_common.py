@@ -20,7 +20,9 @@ SYSTEM_PROMPT = (
     "failed job run, return ONLY a JSON object with keys: category, root_cause, "
     "evidence, remediation, retryable. `category` must be one of the allowed labels. "
     "`evidence` must be copied verbatim from the log. `retryable` is true only if a "
-    "plain re-run is likely to succeed without any change."
+    "plain re-run is likely to succeed without any change. Label the root cause, not a "
+    "downstream symptom; ignore errors that were retried successfully; use UNKNOWN when "
+    "the log shows no decisive error."
 )
 
 # Each category: retryable flag, error variants (LAST variant is held out of
@@ -149,11 +151,11 @@ TAXONOMY = {
     "DATA_QUALITY": dict(
         retryable=False,
         variants=[
+            "AssertionError: row count check failed for {table}: expected >= {m}, got 0",
             "[DELTA_NOT_NULL_CONSTRAINT_VIOLATED] NOT NULL constraint violated for column: {col}.",
             "Expectation '{cname}' failed: {n} rows violated ({col} IS NOT NULL). Flow configured with ON VIOLATION FAIL UPDATE.",
             "[MALFORMED_RECORD_IN_PARSING] Malformed records are detected in record parsing: {path}. Parse Mode: FAILFAST.",
             "org.apache.spark.SparkNumberFormatException: [CAST_INVALID_INPUT] The value 'N/A' of the type \"STRING\" cannot be cast to \"DOUBLE\" because it is malformed.",
-            "AssertionError: row count check failed for {table}: expected >= {m}, got 0",
         ],
         cause="The input data violated a quality rule or contained malformed or missing values; the code and infrastructure behaved as designed.",
         fix="Inspect and quarantine the offending records at the source, fix or backfill upstream, then re-run; do not relax the check without the data owner's sign-off.",
@@ -195,8 +197,38 @@ TAXONOMY = {
         cause="A credential, token or secret used by the task is expired, rotated or missing.",
         fix="Rotate or restore the credential in the secret scope and confirm the job reads the current version; add expiry monitoring.",
     ),
+    # No decisive error in the log tail: the model must say so instead of guessing.
+    "UNKNOWN": dict(
+        retryable=False,
+        variants=[
+            "Run failed with error message: Task {task} failed. See logs for details.",
+            "Task {task} failed with exit code 1",
+            "Job run ended in state FAILED: task {task} did not complete",
+            "Run result unavailable: job failed with error message: Unexpected failure. Please try again later or contact support.",
+        ],
+        cause="The log tail contains no decisive error for task {task}: only a generic failure is reported.",
+        fix="Pull the full driver and executor logs and the run's event log for this task before classifying; do not act on this excerpt alone.",
+    ),
 }
 CATEGORIES = list(TAXONOMY)
+
+# Cascades: root category -> (symptom category, symptom variant index). The symptom
+# is a real-looking error from ANOTHER category that appears LATER in the log.
+# The correct label is always the root. Only "seen" variant indexes are used here.
+CASCADES = {
+    "SPOT_PREEMPTION": [("TIMEOUT", 0), ("TIMEOUT", 1)],
+    "CLUSTER_START_FAILURE": [("TIMEOUT", 1)],
+    "EXECUTOR_OOM": [("TIMEOUT", 0), ("TIMEOUT", 3)],
+    "DRIVER_OOM": [("CODE_BUG", 0)],  # driver restart wipes notebook state
+    "MISSING_OBJECT": [("CODE_BUG", 0), ("DATA_QUALITY", 0)],
+    "LIBRARY_ERROR": [("CODE_BUG", 0), ("CODE_BUG", 4)],
+    "EXTERNAL_DEPENDENCY": [("DATA_QUALITY", 0), ("TIMEOUT", 3)],
+    "CREDENTIAL_EXPIRED": [("EXTERNAL_DEPENDENCY", 1), ("DATA_QUALITY", 0)],
+    "SCHEMA_MISMATCH": [("DATA_QUALITY", 0)],
+    "PERMISSION_DENIED": [("DATA_QUALITY", 0), ("CODE_BUG", 0)],
+    "CONCURRENT_WRITE_CONFLICT": [("DATA_QUALITY", 0)],
+}
+CASCADE_NOTE = " The later error in the log is a downstream symptom of this, not a separate cause."
 
 _TABLES = ["orders_daily", "payments", "customer_dim", "store_sales", "auth_events", "alerts_enriched", "vendor_ref", "orders_stg"]
 _COLS = ["customer_id", "order_amount", "order_date", "store_id", "event_ts", "sku_code", "status_cd", "updated_at"]
@@ -257,30 +289,69 @@ def _ctx(rng):
     )
 
 
-def _ts(rng, base, day=1):
-    return f"26/12/{day:02d} {(base // 60) % 24:02d}:{base % 60:02d}:{rng.randint(0, 59):02d}"
+def _pick_kind(rng, category):
+    """plain / cascade / red_herring. See PLAN.md for what each tests."""
+    r = rng.random()
+    if category in CASCADES and r < 0.30:
+        return "cascade"
+    if r < 0.55:
+        return "red_herring"
+    return "plain"
 
 
-def make_example(rng, category, variant_idx):
+def make_example(rng, category, variant_idx, kind=None):
     spec = TAXONOMY[category]
     ctx = _ctx(rng)
+    kind = kind or _pick_kind(rng, category)
     error = spec["variants"][variant_idx].format(**ctx)
-    evidence = error.split("\n")[0]
+    first, *rest = error.split("\n")
+    if len(first) > 130 and rng.random() < 0.25:  # log shipper cut the line
+        first, rest = first[: rng.randint(90, 120)], []
+        shown_error = first + " ...[truncated]"
+    else:
+        shown_error = "\n".join([first] + rest)
+    evidence = first
 
-    minute = rng.randint(0, 1380)
-    day = rng.randint(1, 28)
-    lines = []
-    for d in rng.sample(_DISTRACTORS, rng.randint(3, 7)):
-        minute += rng.randint(0, 3)
-        lines.append(f"{_ts(rng, minute, day)} {d.format(**ctx)}")
+    # Build the log as (text, gap_minutes) entries; gap None = continuation line (stack frame).
+    # Timestamps are stamped at the end so they always increase.
+    ev = [(d.format(**ctx), rng.randint(0, 3)) for d in rng.sample(_DISTRACTORS, rng.randint(3, 7))]
+
+    if kind == "red_herring":
+        # An error from another category that was retried and recovered, BEFORE the real failure.
+        other = rng.choice([c for c in TAXONOMY if c not in (category, "UNKNOWN")])
+        o_idx = rng.randrange(len(TAXONOMY[other]["variants"]) - 1)
+        o_line = TAXONOMY[other]["variants"][o_idx].format(**ctx).split("\n")[0]
+        at = rng.randint(0, len(ev))
+        ev[at:at] = [
+            (f"{rng.choice(['WARN', 'ERROR'])} {o_line} (attempt 1/3), will retry", rng.randint(0, 3)),
+            (f"INFO Retry 2/3 succeeded for task {ctx['task']}", rng.randint(0, 2)),
+        ]
+
     prefix = rng.choice(["ERROR ", "ERROR Uncaught throwable: ", "Caused by: ", ""])
-    lines.append(f"{_ts(rng, minute + 1, day)} {prefix}{error}")
-    for f in rng.sample(_FRAMES, rng.randint(0, 3)):
-        lines.append(f.format(**ctx))
-    if rng.random() < 0.35:
-        lines.append(f"{_ts(rng, minute + 2, day)} ERROR Run failed with error message: Task {ctx['task']} failed. See logs for details.")
+    ev.append((prefix + shown_error, rng.randint(0, 3)))
+    ev += [(f.format(**ctx), None) for f in rng.sample(_FRAMES, rng.randint(0, 3))]
+
+    if kind == "cascade":
+        s_cat, s_idx = rng.choice(CASCADES[category])
+        symptom = TAXONOMY[s_cat]["variants"][s_idx].format(**ctx)
+        ev += [(d.format(**ctx), rng.randint(1, 4)) for d in rng.sample(_DISTRACTORS, rng.randint(0, 2))]
+        ev.append(("ERROR " + symptom, rng.randint(2, 30)))
+        ev += [(f.format(**ctx), None) for f in rng.sample(_FRAMES, rng.randint(0, 2))]
+
+    if category != "UNKNOWN" and rng.random() < 0.35:
+        ev.append((f"ERROR Run failed with error message: Task {ctx['task']} failed. See logs for details.", 0))
     if rng.random() < 0.3:  # trailing noise after the real error
-        lines.append(f"{_ts(rng, minute + 2, day)} {rng.choice(_DISTRACTORS).format(**ctx)}")
+        ev.append((rng.choice(_DISTRACTORS).format(**ctx), rng.randint(0, 1)))
+
+    minute, second, day = rng.randint(0, 1300), rng.randint(0, 20), rng.randint(1, 28)
+    lines = []
+    for text, gap in ev:
+        if gap is None:
+            lines.append(text)
+            continue
+        minute += gap
+        second = rng.randint(second, 59) if gap == 0 else rng.randint(0, 59)
+        lines.append(f"26/12/{day:02d} {(minute // 60) % 24:02d}:{minute % 60:02d}:{second:02d} {text}")
 
     attempts = rng.randint(1, 3)
     user = (
@@ -292,7 +363,7 @@ def make_example(rng, category, variant_idx):
     )
     answer = dict(
         category=category,
-        root_cause=spec["cause"].format(**ctx),
+        root_cause=spec["cause"].format(**ctx) + (CASCADE_NOTE if kind == "cascade" else ""),
         evidence=evidence,
         remediation=spec["fix"],
         retryable=spec["retryable"],
@@ -305,6 +376,7 @@ def make_example(rng, category, variant_idx):
         ],
         "category": category,
         "variant": variant_idx,
+        "kind": kind,
     }
 
 
@@ -385,9 +457,10 @@ def score(rows, outputs):
             retry_ok += pred.get("retryable") is gold["retryable"]
             ev = pred.get("evidence")
             grounded += isinstance(ev, str) and len(ev) > 10 and ev in log
-        s = by_slice[row.get("slice", "all")]
-        s[0] += hit
-        s[1] += 1
+        for key in (row.get("slice", "all"), row.get("kind")):
+            if key:
+                by_slice[key][0] += hit
+                by_slice[key][1] += 1
     f1s = {}
     for c in CATEGORIES:
         p = tp[c] / (tp[c] + fp[c]) if tp[c] + fp[c] else 0.0
@@ -402,7 +475,7 @@ def score(rows, outputs):
         "retryable_accuracy": retry_ok / n,
         "evidence_grounded_rate": grounded / n,
     }
-    for name, (h, t) in by_slice.items():
+    for name, (h, t) in sorted(by_slice.items()):
         metrics[f"category_accuracy_{name}"] = h / t
     return metrics, f1s
 
