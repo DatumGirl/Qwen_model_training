@@ -11,7 +11,7 @@ ADAPTER="${ADAPTER:-adapters}"
 ITERS="${ITERS:-750}"            # 750 iters x batch 8 = two passes over 3,000 examples
 BATCH="${BATCH:-8}"
 LAYERS="${LAYERS:-16}"           # number of transformer blocks that get LoRA adapters
-MAX_SEQ="${MAX_SEQ:-1024}"
+MAX_SEQ="${MAX_SEQ:-1536}"   # longest example is ~1,150 tokens; mlx-lm truncates the END, i.e. the answer
 N_TRAIN="${N_TRAIN:-3000}"
 EXTRA="${EXTRA:-}"               # e.g. EXTRA=--grad-checkpoint on low-memory machines
 
